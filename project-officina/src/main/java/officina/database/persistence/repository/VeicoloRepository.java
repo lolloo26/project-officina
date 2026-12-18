@@ -4,7 +4,10 @@ import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
 import officina.database.persistence.entity.Lavorazione;
 import officina.database.persistence.entity.Veicolo;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class VeicoloRepository implements PanacheRepositoryBase<Veicolo, Integer> {
@@ -20,6 +23,25 @@ public class VeicoloRepository implements PanacheRepositoryBase<Veicolo, Integer
 						"order by l.dataIngresso desc", Lavorazione.class)
 				.setParameter("targa", targa)
 				.getResultList();
+	}
+
+	public List<Veicolo> findVehiclesByDate(LocalDate x) {
+		LocalDateTime giornoInizio = x.atStartOfDay();
+		LocalDateTime giornoSuccessivo = x.plusDays(1).atStartOfDay();
+
+		return getEntityManager()
+				.createQuery("select l from Lavorazione l " +
+						"join fetch l.veicolo v " +
+						"join fetch v.proprietario " +
+						"where l.dataIngresso < :giornoSuccessivo " +
+						"and (l.dataRitiro is null or l.dataRitiro >= :giornoInizio)", Lavorazione.class)
+				.setParameter("giornoInizio", giornoInizio)
+				.setParameter("giornoSuccessivo", giornoSuccessivo)
+				.getResultList()
+				.stream()
+				.map(Lavorazione::getVeicolo)
+				.distinct()
+				.collect(Collectors.toList());
 	}
 }
 
