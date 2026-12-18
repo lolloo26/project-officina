@@ -1,4 +1,4 @@
-package org.acme;
+package officina.database;
 
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
