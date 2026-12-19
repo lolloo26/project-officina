@@ -2,6 +2,8 @@ package officina.database.persistence.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "lavorazione")
@@ -15,8 +17,10 @@ public class Lavorazione {
 	@JoinColumn(name = "id_veicolo", nullable = false)
 	private Veicolo veicolo;
 
-	@Column(name = "stato", nullable = false, columnDefinition = "stato_lavorazione")
-	private String stato;
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.NAMED_ENUM)
+	@Column(name = "stato", nullable = false)
+	private StatoLavorazione stato;
 
 	@Column(name = "descrizione", columnDefinition = "text")
 	private String descrizione;
@@ -36,7 +40,7 @@ public class Lavorazione {
 	public Lavorazione() {
 	}
 
-	public Lavorazione(Integer id, Veicolo veicolo, String stato, String descrizione,
+	public Lavorazione(Integer id, Veicolo veicolo, StatoLavorazione stato, String descrizione,
 					   LocalDateTime dataIngresso, LocalDateTime dataInizioLavorazione,
 					   LocalDateTime dataFineLavorazione, LocalDateTime dataRitiro) {
 		this.id = id;
@@ -65,11 +69,11 @@ public class Lavorazione {
 		this.veicolo = veicolo;
 	}
 
-	public String getStato() {
+	public StatoLavorazione getStato() {
 		return stato;
 	}
 
-	public void setStato(String stato) {
+	public void setStato(StatoLavorazione stato) {
 		this.stato = stato;
 	}
 

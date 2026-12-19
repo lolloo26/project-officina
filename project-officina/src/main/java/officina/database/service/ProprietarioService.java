@@ -1,4 +1,4 @@
-﻿package officina.database.service;
+package officina.database.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import officina.database.persistence.repository.ProprietarioRepository;
 @ApplicationScoped

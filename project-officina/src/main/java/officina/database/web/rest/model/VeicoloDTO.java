@@ -1,4 +1,4 @@
-﻿package officina.database.web.rest.model;
+package officina.database.web.rest.model;
 import java.time.LocalDateTime;
 import java.util.List;
 public class VeicoloDTO {

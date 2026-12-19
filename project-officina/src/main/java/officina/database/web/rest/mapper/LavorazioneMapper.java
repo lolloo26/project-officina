@@ -1,4 +1,4 @@
-﻿package officina.database.web.rest.mapper;
+package officina.database.web.rest.mapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import officina.database.persistence.entity.Lavorazione;
 import officina.database.web.rest.model.LavorazioneDTO;
@@ -10,7 +10,7 @@ public class LavorazioneMapper {
         }
         return new LavorazioneDTO(
             lavorazione.getId(),
-            lavorazione.getStato(),
+            lavorazione.getStato() == null ? null : lavorazione.getStato().name(),
             lavorazione.getDescrizione(),
             lavorazione.getDataIngresso(),
             lavorazione.getDataInizioLavorazione(),

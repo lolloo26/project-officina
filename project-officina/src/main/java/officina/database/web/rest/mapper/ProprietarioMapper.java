@@ -1,4 +1,4 @@
-﻿package officina.database.web.rest.mapper;
+package officina.database.web.rest.mapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import officina.database.persistence.entity.Proprietario;
 import officina.database.web.rest.model.ProprietarioDTO;

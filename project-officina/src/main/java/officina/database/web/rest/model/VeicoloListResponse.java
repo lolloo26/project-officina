@@ -1,4 +1,4 @@
-﻿package officina.database.web.rest.model;
+package officina.database.web.rest.model;
 import java.util.List;
 public class VeicoloListResponse {
     private List<VeicoloDTO> veicoli;

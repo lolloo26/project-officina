@@ -1,4 +1,4 @@
-﻿package officina.database.web.rest.model;
+package officina.database.web.rest.model;
 public class ProprietarioDTO {
     private Integer id;
     private String nome;

@@ -1,4 +1,4 @@
-﻿package officina.database.web.rest.model;
+package officina.database.web.rest.model;
 import java.time.LocalDateTime;
 public class LavorazioneDTO {
     private Integer id;
