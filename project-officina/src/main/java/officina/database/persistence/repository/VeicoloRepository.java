@@ -8,6 +8,7 @@ import officina.database.persistence.entity.Veicolo;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
@@ -20,10 +21,16 @@ public class VeicoloRepository implements PanacheRepositoryBase<Veicolo, Integer
 
 	public List<Lavorazione> findStoricoDaTarga(String targa) {
 		return getEntityManager()
-				.createQuery("select l from Lavorazione l where l.veicolo.targa = :targa " +
+				.createQuery("select l from Lavorazione l join fetch l.veicolo v " +
+						"join fetch v.proprietario where v.targa = :targa " +
 						"order by l.dataIngresso desc", Lavorazione.class)
 				.setParameter("targa", targa)
 				.getResultList();
+	}
+
+	public Optional<Veicolo> findVeicoloDaTarga(String targa) {
+		return find("select v from Veicolo v join fetch v.proprietario where v.targa = ?1", targa)
+				.firstResultOptional();
 	}
 
 	public List<Veicolo> findVeicoliDaData(LocalDate x) {
