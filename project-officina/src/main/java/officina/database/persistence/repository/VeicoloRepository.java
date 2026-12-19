@@ -11,13 +11,13 @@ import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class VeicoloRepository implements PanacheRepositoryBase<Veicolo, Integer> {
-	public List<Veicolo> findAllVehicles() {
+	public List<Veicolo> findVeicoliInOfficina() {
 		return find("select distinct v from Veicolo v join fetch v.proprietario " +
 				"join Lavorazione l on l.veicolo = v " +
 				"where l.dataRitiro is null and l.stato <> 'ritirato'").list();
 	}
 
-	public List<Lavorazione> findVehicleHistoryByPlate(String targa) {
+	public List<Lavorazione> findStoricoDaTarga(String targa) {
 		return getEntityManager()
 				.createQuery("select l from Lavorazione l where l.veicolo.targa = :targa " +
 						"order by l.dataIngresso desc", Lavorazione.class)
@@ -25,7 +25,7 @@ public class VeicoloRepository implements PanacheRepositoryBase<Veicolo, Integer
 				.getResultList();
 	}
 
-	public List<Veicolo> findVehiclesByDate(LocalDate x) {
+	public List<Veicolo> findVeicoliDaData(LocalDate x) {
 		LocalDateTime giornoInizio = x.atStartOfDay();
 		LocalDateTime giornoSuccessivo = x.plusDays(1).atStartOfDay();
 

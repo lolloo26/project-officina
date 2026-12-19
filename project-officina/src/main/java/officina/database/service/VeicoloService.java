@@ -15,21 +15,21 @@ public class VeicoloService {
 		this.veicoloRepository = veicoloRepository;
 	}
 
-	public List<Veicolo> getVeicoliPresentiOggi() {
-		return veicoloRepository.findAllVehicles();
+	public List<Veicolo> findVeicoliInOfficina() {
+		return veicoloRepository.findVeicoliInOfficina();
 	}
 
-	public List<Lavorazione> getStoricoVeicolo(String targa) {
+	public List<Lavorazione> findStoricoDaTarga(String targa) {
 		if (targa == null || targa.isEmpty()) {
 			throw new IllegalArgumentException("La targa non può essere null o vuota");
 		}
-		return veicoloRepository.findVehicleHistoryByPlate(targa);
+		return veicoloRepository.findStoricoDaTarga(targa);
 	}
 
-	public List<Veicolo> getVeicoliPresentiInData(LocalDate data) {
+	public List<Veicolo> findVeicoliDaData(LocalDate data) {
 		if (data == null) {
 			throw new IllegalArgumentException("La data non può essere null");
 		}
-		return veicoloRepository.findVehiclesByDate(data);
+		return veicoloRepository.findVeicoliDaData(data);
 	}
 }
