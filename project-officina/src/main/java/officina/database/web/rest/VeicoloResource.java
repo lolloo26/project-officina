@@ -20,6 +20,14 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import jakarta.validation.Valid;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.PATCH;
+import jakarta.ws.rs.POST;
+import officina.database.web.rest.model.CambioStatoRequest;
+import officina.database.web.rest.model.NuovoVeicoloRequest;
+import officina.database.web.rest.model.VeicoloDTO;
+import java.util.Locale;
 
 @Path("/api/veicoli")
 @Produces(MediaType.APPLICATION_JSON)
@@ -59,6 +67,22 @@ public class VeicoloResource {
 		} catch (DateTimeParseException exception) {
 			throw new BadRequestException("Formato data non valido; usare yyyy-MM-dd", exception);
 		}
+	}
+	@POST
+	@Consumes(MediaType.APPLICATION_JSON)
+	public Response registraVeicolo(@Valid NuovoVeicoloRequest request) {
+		Lavorazione lavorazione = veicoloService.registraNuovoVeicolo(request);
+		VeicoloDTO dto = veicoloMapper.toDTO(lavorazione.getVeicolo(), List.of(lavorazione));
+		return Response.status(Response.Status.CREATED).entity(dto).build();
+	}
+	@PATCH
+	@Path("/{targa}/stato")
+	@Consumes(MediaType.APPLICATION_JSON)
+	public VeicoloListResponse cambiaStato(@PathParam("targa") String targa,
+										   @Valid CambioStatoRequest request) {
+		String targaNormalizzata = targa.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+		veicoloService.cambiaStato(targaNormalizzata, request.getStato());
+		return storicoVeicolo(targaNormalizzata);
 	}
 
 	@GET
