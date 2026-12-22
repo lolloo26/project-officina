@@ -8,34 +8,34 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import officina.database.persistence.entity.Lavorazione;
 import officina.database.persistence.entity.Veicolo;
 import officina.database.service.VeicoloService;
-import officina.database.web.rest.mapper.LavorazioneMapper;
+import officina.database.service.VeicoloExcelExporter;
 import officina.database.web.rest.mapper.VeicoloMapper;
-import officina.database.web.rest.model.LavorazioneDTO;
-import officina.database.web.rest.model.VeicoloDTO;
 import officina.database.web.rest.model.VeicoloListResponse;
+import java.io.IOException;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
-import java.util.Comparator;
-import java.util.Objects;
+import java.util.Map;
 
 @Path("/api/veicoli")
 @Produces(MediaType.APPLICATION_JSON)
 public class VeicoloResource {
+	private static final String XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 	private final VeicoloService veicoloService;
+	private final VeicoloExcelExporter veicoloExcelExporter;
 	private final VeicoloMapper veicoloMapper;
-	private final LavorazioneMapper lavorazioneMapper;
 
 	@Inject
-	public VeicoloResource(VeicoloService veicoloService, VeicoloMapper veicoloMapper,
-						   LavorazioneMapper lavorazioneMapper) {
+	public VeicoloResource(VeicoloService veicoloService, VeicoloExcelExporter veicoloExcelExporter,
+						   VeicoloMapper veicoloMapper) {
 		this.veicoloService = veicoloService;
+		this.veicoloExcelExporter = veicoloExcelExporter;
 		this.veicoloMapper = veicoloMapper;
-		this.lavorazioneMapper = lavorazioneMapper;
 	}
 
 	@GET
@@ -47,25 +47,7 @@ public class VeicoloResource {
 	@GET
 	@Path("/{targa}/storico")
 	public VeicoloListResponse getStoricoVeicolo(@PathParam("targa") String targa) {
-		Veicolo veicolo = veicoloService.findVeicoloDaTarga(targa)
-				.orElseThrow(() -> new NotFoundException("Veicolo non trovato"));
-		List<Lavorazione> lavorazioni = veicoloService.findStoricoDaTarga(targa);
-		if (lavorazioni.isEmpty()) {
-			return new VeicoloListResponse(List.of(), 0);
-		}
-
-		VeicoloDTO veicoloDTO = veicoloMapper.toDTO(veicolo);
-		List<LavorazioneDTO> lavorazioniDTO = lavorazioni.stream()
-				.map(lavorazioneMapper::toDTO)
-				.toList();
-		LocalDateTime dataIngresso = lavorazioni.stream()
-				.map(Lavorazione::getDataIngresso)
-				.filter(Objects::nonNull)
-				.max(Comparator.naturalOrder())
-				.orElse(null);
-		veicoloDTO.setLavorazioni(lavorazioniDTO);
-		veicoloDTO.setDataIngresso(dataIngresso);
-		return new VeicoloListResponse(List.of(veicoloDTO), 1);
+		return storicoVeicolo(targa);
 	}
 
 	@GET
@@ -77,6 +59,53 @@ public class VeicoloResource {
 		} catch (DateTimeParseException exception) {
 			throw new BadRequestException("Formato data non valido; usare yyyy-MM-dd", exception);
 		}
+	}
+
+	@GET
+	@Path("/export/presenti")
+	@Produces(XLSX_MEDIA_TYPE)
+	public Response esportaVeicoliPresenti() throws IOException {
+		VeicoloListResponse response = veicoloMapper.toListResponse(
+				veicoloService.findVeicoliInOfficinaConLavorazioni());
+		return rispostaExcel(response, "veicoli-presenti.xlsx");
+	}
+
+	@GET
+	@Path("/export/presenti/{data}")
+	@Produces(XLSX_MEDIA_TYPE)
+	public Response esportaVeicoliPresentiInData(@PathParam("data") String data) throws IOException {
+		try {
+			VeicoloListResponse response = veicoloMapper.toListResponse(
+					veicoloService.findVeicoliDaDataConLavorazioni(LocalDate.parse(data)));
+			return rispostaExcel(response, "veicoli-presenti-" + data + ".xlsx");
+		} catch (DateTimeParseException exception) {
+			throw new BadRequestException("Formato data non valido; usare yyyy-MM-dd", exception);
+		}
+	}
+
+	@GET
+	@Path("/export/{targa}/storico")
+	@Produces(XLSX_MEDIA_TYPE)
+	public Response esportaStoricoVeicolo(@PathParam("targa") String targa) throws IOException {
+		return rispostaExcel(storicoVeicolo(targa), "storico-" + nomeFileSicuro(targa) + ".xlsx");
+	}
+
+	private VeicoloListResponse storicoVeicolo(String targa) {
+		Veicolo veicolo = veicoloService.findVeicoloDaTarga(targa)
+				.orElseThrow(() -> new NotFoundException("Veicolo non trovato"));
+		List<Lavorazione> lavorazioni = veicoloService.findStoricoDaTarga(targa);
+		return veicoloMapper.toListResponse(Map.of(veicolo, lavorazioni));
+	}
+
+	private Response rispostaExcel(VeicoloListResponse response, String nomeFile) throws IOException {
+		byte[] contenuto = veicoloExcelExporter.esporta(response);
+		return Response.ok(contenuto, XLSX_MEDIA_TYPE)
+				.header("Content-Disposition", "attachment; filename=\"" + nomeFile + "\"")
+				.build();
+	}
+
+	private String nomeFileSicuro(String valore) {
+		return valore.replaceAll("[^A-Za-z0-9._-]", "_");
 	}
 }
 
