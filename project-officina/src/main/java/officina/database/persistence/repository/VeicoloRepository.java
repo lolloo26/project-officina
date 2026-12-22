@@ -33,6 +33,10 @@ public class VeicoloRepository implements PanacheRepositoryBase<Veicolo, Integer
 				.firstResultOptional();
 	}
 
+	public List<Veicolo> findByTargaNormalizzata(String targa) {
+		return list("select distinct v from Veicolo v join fetch v.proprietario where upper(v.targa) = ?1", targa);
+	}
+
 	public List<Veicolo> findVeicoliDaData(LocalDate x) {
 		LocalDateTime giornoInizio = x.atStartOfDay();
 		LocalDateTime giornoSuccessivo = x.plusDays(1).atStartOfDay();

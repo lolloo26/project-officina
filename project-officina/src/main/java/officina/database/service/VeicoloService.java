@@ -1,14 +1,24 @@
 package officina.database.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
+import jakarta.ws.rs.BadRequestException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 import officina.database.persistence.entity.Lavorazione;
+import officina.database.persistence.entity.Proprietario;
+import officina.database.persistence.entity.StatoLavorazione;
 import officina.database.persistence.entity.Veicolo;
 import officina.database.persistence.repository.LavorazioneRepository;
+import officina.database.persistence.repository.ProprietarioRepository;
 import officina.database.persistence.repository.VeicoloRepository;
+import officina.database.web.rest.model.NuovoVeicoloRequest;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -16,10 +26,13 @@ import java.util.Optional;
 public class VeicoloService {
 	private final VeicoloRepository veicoloRepository;
 	private final LavorazioneRepository lavorazioneRepository;
+	private final ProprietarioRepository proprietarioRepository;
 
-	public VeicoloService(VeicoloRepository veicoloRepository, LavorazioneRepository lavorazioneRepository) {
+	public VeicoloService(VeicoloRepository veicoloRepository, LavorazioneRepository lavorazioneRepository,
+						  ProprietarioRepository proprietarioRepository) {
 		this.veicoloRepository = veicoloRepository;
 		this.lavorazioneRepository = lavorazioneRepository;
+		this.proprietarioRepository = proprietarioRepository;
 	}
 
 	public List<Veicolo> findVeicoliInOfficina() {
@@ -56,6 +69,59 @@ public class VeicoloService {
 			throw new IllegalArgumentException("La data non può essere null");
 		}
 		return mappaLavorazioni(veicoloRepository.findVeicoliDaData(data));
+	}
+
+	@Transactional
+	public Lavorazione registraNuovoVeicolo(NuovoVeicoloRequest request) {
+		if (request == null) {
+			throw new BadRequestException("Il corpo della richiesta è obbligatorio");
+		}
+
+		String targa = request.getTarga() == null
+				? ""
+				: request.getTarga().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+		String nome = request.getNomeProprietario() == null ? "" : request.getNomeProprietario().trim();
+		String cognome = request.getCognomeProprietario() == null ? "" : request.getCognomeProprietario().trim();
+		if (!targa.matches("[A-Z0-9-]{2,15}") || nome.isEmpty() || cognome.isEmpty()) {
+			throw new BadRequestException("Targa, nome e cognome del proprietario sono obbligatori e validi");
+		}
+
+		List<Veicolo> corrispondenze = veicoloRepository.findByTargaNormalizzata(targa);
+		if (corrispondenze.size() > 1) {
+			throw new WebApplicationException("La targa corrisponde a più veicoli", Response.Status.CONFLICT);
+		}
+
+		Veicolo veicolo;
+		if (corrispondenze.isEmpty()) {
+			Proprietario proprietario = new Proprietario(null, nome, cognome,
+					testoOpzionale(request.getTelefonoProprietario()),
+					testoOpzionale(request.getEmailProprietario()));
+			proprietarioRepository.persistAndFlush(proprietario);
+			veicolo = new Veicolo(null, targa, testoOpzionale(request.getMarca()),
+					testoOpzionale(request.getModello()), proprietario);
+			veicoloRepository.persistAndFlush(veicolo);
+		} else {
+			veicolo = corrispondenze.get(0);
+			boolean lavorazioneNonRitirata = lavorazioneRepository.findByVeicoloId(veicolo.getId()).stream()
+					.anyMatch(lavorazione -> lavorazione.getDataRitiro() == null);
+			if (lavorazioneNonRitirata) {
+				throw new WebApplicationException("Il veicolo ha già una lavorazione non ritirata",
+						Response.Status.CONFLICT);
+			}
+		}
+
+		Lavorazione lavorazione = new Lavorazione(null, veicolo, StatoLavorazione.arrivato,
+				null, LocalDateTime.now(), null, null, null);
+		lavorazioneRepository.persistAndFlush(lavorazione);
+		return lavorazione;
+	}
+
+	private String testoOpzionale(String valore) {
+		if (valore == null) {
+			return null;
+		}
+		String normalizzato = valore.trim();
+		return normalizzato.isEmpty() ? null : normalizzato;
 	}
 
 	private Map<Veicolo, List<Lavorazione>> mappaLavorazioni(List<Veicolo> veicoli) {
