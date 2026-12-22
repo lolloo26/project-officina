@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import jakarta.ws.rs.NotFoundException;
+import java.util.Comparator;
 
 @ApplicationScoped
 public class VeicoloService {
@@ -114,6 +116,50 @@ public class VeicoloService {
 				null, LocalDateTime.now(), null, null, null);
 		lavorazioneRepository.persistAndFlush(lavorazione);
 		return lavorazione;
+	}
+	@Transactional
+	public Lavorazione cambiaStato(String targa, String nuovoStato) {
+		if (targa == null || targa.isBlank()) {
+			throw new BadRequestException("La targa è obbligatoria");
+		}
+		if (nuovoStato == null || nuovoStato.isBlank()) {
+			throw new BadRequestException("Lo stato è obbligatorio");
+		}
+
+		StatoLavorazione nuovo;
+		try {
+			nuovo = StatoLavorazione.valueOf(nuovoStato.trim().toLowerCase(Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			throw new BadRequestException("Stato non valido: " + nuovoStato);
+		}
+
+		String targaNormalizzata = targa.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+		List<Veicolo> veicoli = veicoloRepository.findByTargaNormalizzata(targaNormalizzata);
+		if (veicoli.isEmpty()) {
+			throw new NotFoundException("Nessun veicolo con targa " + targaNormalizzata);
+		}
+
+		Lavorazione corrente = lavorazioneRepository.findByVeicoloId(veicoli.get(0).getId()).stream()
+				.filter(l -> l.getDataRitiro() == null)
+				.max(Comparator.comparing(Lavorazione::getDataIngresso))
+				.orElseThrow(() -> new NotFoundException("Il veicolo non è presente in officina"));
+
+		StatoLavorazione attuale = corrente.getStato();
+		if (nuovo.ordinal() != attuale.ordinal() + 1) {
+			throw new WebApplicationException(
+					"Transizione non consentita: da " + attuale + " a " + nuovo,
+					Response.Status.CONFLICT);
+		}
+
+		LocalDateTime ora = LocalDateTime.now();
+		switch (nuovo) {
+			case in_lavorazione -> corrente.setDataInizioLavorazione(ora);
+			case pronto -> corrente.setDataFineLavorazione(ora);
+			case ritirato -> corrente.setDataRitiro(ora);
+			default -> { }
+		}
+		corrente.setStato(nuovo);
+		return corrente;
 	}
 
 	private String testoOpzionale(String valore) {
